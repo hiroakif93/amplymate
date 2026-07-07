@@ -1,6 +1,5 @@
 # Amplicon analysis mate
 This repository provides a pipeline for analyzing MiSeq/MiSeq i100 outputs.
-**This repo is STILL in DEVELOPMENT**
 
 ## Requirements
 - [Docker](https://docs.docker.com/engine/install/ubuntu/)
