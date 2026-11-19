@@ -1,8 +1,9 @@
 # %% Configs
 
 REF_PATH <- "/db"
-REFERENCE <- jsonlite::fromJSON(Sys.getenv("REF_DB"))[[1]]
-REFERENCE_ADD_SP <- "silva_v138.2_assignSpecies.fa.gz"
+REFERENCE <- jsonlite::fromJSON(Sys.getenv("REF_DB"))[[Sys.getenv("PRIMER")]]
+REFERENCE_ADD_SP <- Sys.getenv("REF_DB_SPECIES")
+TAXALEVEL <- jsonlite::fromJSON(Sys.getenv("Taxalevel"))
 
 # %% MAIN
 library(dada2)
@@ -20,21 +21,16 @@ cols <- colnames(seqtab)
 seqfasta <- read.fasta(sprintf("%s/nonchim_seq.fasta", INPUT))
 
 seqlist <- sapply(seqfasta, paste, collapse = "")
-taxa <- assignTaxonomy(seqlist, paste0(REF_PATH, "/", REFERENCE), multithread = TRUE)
-if (str_detect(REFERENCE, "silva") & !all(colnames(taxa) == "Species")) taxa <- addSpecies(taxa, paste0(REF_PATH, "/", REFERENCE_ADD_SP))
+taxa <- do.call(rbind, lapply(seq(1, length(seqlist), by = 5000), function(i) {
+  taxa <- assignTaxonomy(seqlist[i:min(i + 4999, length(seqlist))],
+                         paste0(REF_PATH, "/", REFERENCE),
+                         taxLevels = TAXALEVEL, multithread = TRUE)
+  if (nzchar(REFERENCE_ADD_SP)) taxa <- addSpecies(taxa, paste0(REF_PATH, "/", REFERENCE_ADD_SP))
+  taxa
+}))
+taxa <- gsub("^[a-z]__", "", taxa)
 
 taxa.print <- cbind(ASV = names(seqlist), taxa) # Removing sequence rownames for display only
-
-if (max(sapply(strsplit(taxa.print[, "Kingdom"], "k__"), length), na.rm = TRUE) > 1) {
-  taxa.print[, "Kingdom"] <- sapply(strsplit(taxa.print[, "Kingdom"], "k__"), "[", 2)
-}
-
-taxa.print[, "Phylum"] <- gsub("p__", "", taxa.print[, "Phylum"])
-taxa.print[, "Class"] <- gsub("c__", "", taxa.print[, "Class"])
-taxa.print[, "Order"] <- gsub("o__", "", taxa.print[, "Order"])
-taxa.print[, "Family"] <- gsub("f__", "", taxa.print[, "Family"])
-taxa.print[, "Genus"] <- gsub("g__", "", taxa.print[, "Genus"])
-taxa.print[, "Species"] <- gsub("s__", "", taxa.print[, "Species"])
 
 taxa.print[is.na(taxa.print)] <- "Unidentified"
 taxa.print <- gsub("unidentified", "Unidentified", taxa.print)
@@ -53,4 +49,4 @@ write.csv(taxa.print, sprintf("%s/taxonomy_list.csv", OUTPUT), row.names = FALSE
 saveRDS(taxa_filterd, sprintf("%s/taxonomy_list_filt.rds", OUTPUT))
 
 id <- pull(taxa_filterd, ASV)
-write.fasta(taxa_filterd$seq, taxa_filterd$ASV, sprintf("%s/target_seq.fasta", OUTPUT))
+write.fasta(as.list(taxa_filterd$seq), taxa_filterd$ASV, sprintf("%s/target_seq.fasta", OUTPUT))
