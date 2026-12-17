@@ -18,6 +18,7 @@ docker compose -f $COMPOSE_YAML run --rm --user "$(id -u):$(id -g)" amplymate Rs
 # Write out program/package versions
 docker compose -f $COMPOSE_YAML run --rm --user "$(id -u):$(id -g)" amplymate bash -lc '
 
+    mkdir -p "${BASE_PATH}/LOGs"
     {
       printf "%s\n" "$(R --version | head -n 1)"
       printf "cutadapt\t%s\n" "$(cutadapt --version)"
@@ -27,5 +28,5 @@ docker compose -f $COMPOSE_YAML run --rm --user "$(id -u):$(id -g)" amplymate ba
       printf "fastqc\t%s\n" "$(fastqc --version 2>&1 | head -n 1)"
 
       Rscript -e '\''pkgs <- c("dada2","seqinr"); cat(paste(pkgs, sapply(pkgs, \(p) as.character(packageVersion(p))), sep="\t"), sep="\n")'\''
-    } > /data/program_versions.tsv
+    } > "${BASE_PATH}/LOGs/program_versions.tsv"
   '

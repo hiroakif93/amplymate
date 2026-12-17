@@ -7,21 +7,38 @@ services:
     environment:
       # Sequence mismatch in cutadapt
       PRIMER_MISMATCH: 0.4
-      ADAPRTOR_MISMATCH: 0.2
+      ADAPRTOR_MISMATCH: 0
       FWD_P: /_SCRIPTS/FWD.fasta
       REV_P: /_SCRIPTS/REV.fasta
       REMOVE_SEQ: /_SCRIPTS/REMOVE.fasta
+      # Set to ON when primer demultiplexing has already been performed.
+      CUSTOM: "ON"
 
-      # Quality control
-      MIN_LEN: 100
-      MAXEE: 2
-      TRUNCLEN: 240
-      TRUNCLEN2: 210
-      MINQ: 10
+      # Arguments passed directly to dada2::filterAndTrim
+      FILTER_AND_TRIM: >-
+        {
+          "maxN": 0,
+          "rm.lowcomplex": 10,
+          "matchIDs": true,
+          "maxEE": 2,
+          "minLen": 100,
+          "truncLen": 0,
+          "trimLeft": 10,
+          "minQ": 5,
+          "truncQ": 0,
+          "rm.phix": true,
+          "compress": true,
+          "multithread": true
+        }
+      # Error-estimation function for each read direction in step 04
+      ERROR_MODEL: '{"R1":"dada2::makeBinnedQualErrfun","R2":"dada2::makeBinnedQualErrfun"}'
       # Reference database to annotate taxonomy
       PRIMER: ${PRIMER:-515f}
+      Taxalevel: '["Domain","Kingdom","Phylum","Class","Order","Family","Genus"]'
+      # Leave empty to skip species assignment.
+      REF_DB_SPECIES: "silva_v144_assignSpecies.fa.gz"
       REF_DB: '{
-          "515f":"silva_nr99_v138.2_toGenus_trainset.fa.gz",
+          "515f":"silva_nr99_v144_toGenus_trainset.fa.gz",
           "its":"sh_general_release_19.02.2025.tgz"
         }'
       # OTU level
@@ -30,7 +47,7 @@ services:
       BY: 0.02
       # Filtering taxonomy
       TARGET_TAXA: '{
-          "515f":["Bacteria", "Archea"],
+          "515f":["Bacteria", "Archaea"],
           "its":"Fungi"
         }'
 

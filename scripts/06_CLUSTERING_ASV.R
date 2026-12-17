@@ -1,8 +1,11 @@
+source(file.path(Sys.getenv("SCRIPT_PATH"), "progress.R"))
+script_started <- progress_start("06_CLUSTERING_ASV")
 MIN_th <- 0.96
 MAX_th <- 1.00
 BY <- 0.02
 CLUSTER_TYPE <- "--cluster_size"
 target_taxa <- jsonlite::fromJSON(Sys.getenv("TARGET_TAXA"))[[1]]
+TAXALEVEL <- jsonlite::fromJSON(Sys.getenv("Taxalevel"))
 
 library(seqinr)
 library(purrr)
@@ -27,34 +30,36 @@ if (all(names(total_read_in_asv) == names(fasta))) names(fasta) <- sprintf("%s;s
 write.fasta(fasta, names(fasta), sprintf("%s/nonchim_seq_w_size.fasta", OUTPUT))
 
 for (id in seq(MIN_th, MAX_th, BY)) {
-  system2(
+  step_started <- Sys.time()
+  status <- progress_command(
     "vsearch",
     args = c(
       CLUSTER_TYPE, sprintf("%s/nonchim_seq_w_size.fasta", OUTPUT),
-      "--id", id, "--mothur_shared_out", sprintf("%s/ASV_OTU_corestab_%s.txt", OUTPUT, id),
+      "--id", id, "--uc", sprintf("%s/ASV_OTU_%s.uc", OUTPUT, id),
       "--centroids", sprintf("%s/OTUseq_%s.fasta", OUTPUT, id),
       "--msaout", sprintf("%s/seqAlign_%s.fasta", OUTPUT, id)
     )
   )
+  if (status != 0L) stop("vsearch exited with status ", status)
+  progress_done(paste0("cluster | identity=", id), step_started)
 }
 
 ## MERGING
-merge_list <- c()
+merge_list <- list()
 for (id in seq(MIN_th, MAX_th, BY)) {
-  asv_otu_tab <- read.table(sprintf("%s/ASV_OTU_corestab_%s.txt", OUTPUT, id), header = TRUE)
-
-  ### make table
-  num_asv_inotu <- colSums(asv_otu_tab[, -c(1:3)] > 0)
-  otu_col <- map2(names(num_asv_inotu), num_asv_inotu, ~ rep(.x, .y)) |> unlist()
-
-  asv <- asv_otu_tab[, "Group"]
-  asv_id <- apply(asv_otu_tab[, -c(1:3)], 2, \(x)which(x > 0))
-  asv_col <- sapply(asv_id, \(x)asv[x]) |> unlist()
+  step_started <- Sys.time()
+  uc <- read.delim(sprintf("%s/ASV_OTU_%s.uc", OUTPUT, id),
+                   header = FALSE, quote = "", comment.char = "",
+                   stringsAsFactors = FALSE)
+  uc <- uc[uc$V1 %in% c("S", "H"), ]
+  asv_col <- sub(";size=.*$", "", uc$V9)
+  otu_col <- ifelse(uc$V1 == "S", asv_col, sub(";size=.*$", "", uc$V10))
 
   id_label <- gsub("\\.", "", as.character(id))
   tmp <- tibble(ASV = asv_col, !!paste0("OTU_", id_label) := otu_col)
 
   merge_list[[as.character(id)]] <- tmp
+  progress_done(paste0("ASV_to_OTU | identity=", id), step_started)
 }
 
 merged_table <- reduce(merge_list, full_join, by = "ASV") |>
@@ -65,13 +70,16 @@ taxa_table <- merged_table |>
 
 taxa_table_filt <- taxa_table |>
   filter(
-    Kingdom %in% target_taxa,
+    .data[[TAXALEVEL[1]]] %in% target_taxa,
     Phylum != "Unidentified",
     Order != "Chloroplast", Family != "Mitochondria"
   )
+step_started <- Sys.time()
 saveRDS(taxa_table, sprintf("%s/taxonomy_list.rds", OUTPUT))
 write.csv(taxa_table, sprintf("%s/taxonomy_list.csv", OUTPUT), row.names = FALSE)
 saveRDS(taxa_table_filt, sprintf("%s/taxonomy_list_filt.rds", OUTPUT))
 
 id <- as.character(taxa_table_filt$ASV)
 saveRDS(seqtab[, id], sprintf("%s/seqtab_filt.rds", OUTPUT))
+progress_done("save_results", step_started)
+progress_done("06_CLUSTERING_ASV", script_started, indent = "")
