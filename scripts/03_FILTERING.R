@@ -1,7 +1,9 @@
 # %% CONFIGS
-source(file.path(Sys.getenv("SCRIPT_PATH"), "progress.R"))
-script_started <- progress_start("03_FILTERING")
-FILTER_AND_TRIM <- jsonlite::fromJSON(Sys.getenv("FILTER_AND_TRIM"))
+MIN_LEN <- jsonlite::fromJSON(Sys.getenv("MIN_LEN"))
+MAXEE <- jsonlite::fromJSON(Sys.getenv("MAXEE"))
+TRUNCLEN <- jsonlite::fromJSON(Sys.getenv("TRUNCLEN"))
+TRUNCLEN2 <- jsonlite::fromJSON(Sys.getenv("TRUNCLEN2"))
+MINQ <- jsonlite::fromJSON(Sys.getenv("MINQ"))
 
 library(dada2)
 library(stringr)
@@ -11,13 +13,8 @@ OUTPUT <- Sys.getenv("QUALITY_CONTROL")
 THREADS <- Sys.getenv("THREADS") |> as.integer()
 EVAL_FILT <- Sys.getenv("EVAL_FILT")
 
-reset_dir <- function(path) {
-  if (dir.exists(path)) unlink(path, recursive = TRUE, force = TRUE)
-  dir.create(path, recursive = TRUE, showWarnings = FALSE)
-}
-
-reset_dir(OUTPUT)
-reset_dir(EVAL_FILT)
+dir.create(OUTPUT)
+dir.create(EVAL_FILT)
 ## -- Set random seeds (for reproduction)
 ran.seed <- 1234
 set.seed(ran.seed)
@@ -27,30 +24,34 @@ patterns <- c("_fwd_TRIM_.*.fastq.gz", "_rev_TRIM_.*.fastq.gz")
 file_names <- lapply(patterns, function(pattern) {
   sort(list.files(INPUT, pattern = pattern, full.names = TRUE))
 })
+sample_names <- basename(file_names[[1]]) |> str_remove("_(fwd|rev)_TRIM.*")
 
 ## -- Path to output directory
 filtered_file <- lapply(file_names, \(x)str_replace_all(x, INPUT, OUTPUT) |> str_replace_all("_TRIM", "_FILT"))
 
 ## -- Filtering process
-file_args <- list(fwd = file_names[[1]], filt = filtered_file[[1]])
-if (length(file_names[[2]]) > 0) {
-  file_args$rev <- file_names[[2]]
-  file_args$filt.rev <- filtered_file[[2]]
+if (length(file_names[[2]]) == 0) {
+  out <- filterAndTrim(
+    file_names[[1]], filtered_file[[1]],
+    maxN = 0, rm.lowcomplex = 10, matchIDs = TRUE,
+    maxEE = MAXEE, minLen = MIN_LEN, truncLen = TRUNCLEN, minQ = MINQ, truncQ = MINQ,
+    rm.phix = TRUE, compress = TRUE, multithread = TRUE
+  )
+} else {
+  out <- filterAndTrim(
+    file_names[[1]], filtered_file[[1]], file_names[[2]], filtered_file[[2]],
+    maxN = 0, rm.lowcomplex = 10, matchIDs = TRUE,
+    maxEE = MAXEE, minLen = MIN_LEN, truncLen = c(TRUNCLEN, TRUNCLEN2), minQ = MINQ, truncQ = MINQ,
+    rm.phix = TRUE, compress = TRUE, multithread = TRUE
+  )
 }
-step_started <- Sys.time()
-out <- do.call(filterAndTrim, c(file_args, FILTER_AND_TRIM))
-progress_done("filterAndTrim", step_started)
 
-progress_system2(
+system2(
   "fastqc",
   args = c(paste0(OUTPUT, "/*FILT*gz"), "--quiet", "-t", THREADS)
 )
 
-step_started <- Sys.time()
-source(file.path(Sys.getenv("SCRIPT_PATH"), "length_distribution.R"))
-progress_done("length_distribution", step_started)
-
-progress_system2(
+system2(
   "multiqc",
   args = c(
     "--outdir", EVAL_FILT, "--clean-up",
@@ -58,11 +59,10 @@ progress_system2(
   )
 )
 
-progress_system2(
+system2(
   "seqkit",
   args = c(
     "stats", paste0(OUTPUT, "/*FILT*gz"),
     "-T", "-o", paste0(EVAL_FILT, "/seqkit.tsv")
   )
 )
-progress_done("03_FILTERING", script_started, indent = "")

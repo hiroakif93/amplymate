@@ -14,22 +14,12 @@ services:
       # Set to ON when primer demultiplexing has already been performed.
       CUSTOM: "ON"
 
-      # Arguments passed directly to dada2::filterAndTrim
-      FILTER_AND_TRIM: >-
-        {
-          "maxN": 0,
-          "rm.lowcomplex": 10,
-          "matchIDs": true,
-          "maxEE": 2,
-          "minLen": 100,
-          "truncLen": 0,
-          "trimLeft": 10,
-          "minQ": 5,
-          "truncQ": 0,
-          "rm.phix": true,
-          "compress": true,
-          "multithread": true
-        }
+      # Quality control
+      MIN_LEN: 100
+      MAXEE: 2
+      TRUNCLEN: 240
+      TRUNCLEN2: 210
+      MINQ: 10
       # Error-estimation function for each read direction in step 04
       ERROR_MODEL: '{"R1":"dada2::makeBinnedQualErrfun","R2":"dada2::makeBinnedQualErrfun"}'
       # Reference database to annotate taxonomy
