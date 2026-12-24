@@ -27,7 +27,7 @@ docker compose -f $COMPOSE_YAML run --rm --user "$(id -u):$(id -g)" amplymate Rs
 docker compose -f $COMPOSE_YAML run --rm --user "$(id -u):$(id -g)" amplymate bash -lc '
     set -e
     mkdir -p "${SAVE_DIR}/SUMMARY" "${SAVE_DIR}/LOGs"
-    cp $CLUSTERING/seqtab_filt.rds $CLUSTERING/taxonomy_list* $CLUSTERING/nonchim_seq_w_size.fasta "${ANALYSIS}/SUMMARY"
+    cp $CLUSTERING/seqtab_filt.rds $CLUSTERING/taxonomy_list* $CLUSTERING/nonchim_seq_w_size.fasta "${SAVE_DIR}/SUMMARY"
 
     {
       printf "%s\n" "$(R --version | head -n 1)"
