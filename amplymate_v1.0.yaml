@@ -22,24 +22,21 @@ services:
       MINQ: 10
       # Error-estimation function for each read direction in step 04
       ERROR_MODEL: '{"R1":"dada2::makeBinnedQualErrfun","R2":"dada2::makeBinnedQualErrfun"}'
+
       # Reference database to annotate taxonomy
       PRIMER: ${PRIMER:-515f}
       Taxalevel: '["Domain","Kingdom","Phylum","Class","Order","Family","Genus"]'
       # Leave empty to skip species assignment.
+      REF_DB: "silva_nr99_v144_toGenus_trainset.fa.gz"
       REF_DB_SPECIES: "silva_v144_assignSpecies.fa.gz"
-      REF_DB: '{
-          "515f":"silva_nr99_v144_toGenus_trainset.fa.gz",
-          "its":"sh_general_release_19.02.2025.tgz"
-        }'
+      # Filtering taxonomy
+      TARGET_TAXA: ["Bacteria", "Archaea"]
+
       # OTU level
       MAX_th: 1
       MIN_th: 0.96
       BY: 0.02
-      # Filtering taxonomy
-      TARGET_TAXA: '{
-          "515f":["Bacteria", "Archaea"],
-          "its":"Fungi"
-        }'
+
 
       # Output directory name in container
       SCRIPT_PATH: /_SCRIPTS
