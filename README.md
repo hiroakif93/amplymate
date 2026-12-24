@@ -87,6 +87,21 @@ rank in `Taxalevel`, so SILVA 144 filters on `Domain` rather than `Kingdom`.
 string to keep genus-level results without species assignment. `Species` is
 added by `addSpecies()` and is not part of the genus-reference `Taxalevel` list.
 
+`ANNOTATION_BATCH_SIZE` sets the number of ASVs per taxonomy-assignment batch
+in step 05, including optional species assignment. Set it under
+`services.amplymate.environment` in the Compose YAML:
+
+```yaml
+ANNOTATION_BATCH_SIZE: 5000
+```
+
+If omitted, the default is 5000, preserving the existing behavior. Values must
+be positive integers from 1 to 2147483647; blank or invalid values stop step 05
+with an error. The final batch uses the remaining ASVs, and progress reports
+use the configured size. A value at least as large as the total ASV count
+processes all ASVs in one batch. Changes apply to the next step-05 invocation;
+an already running container keeps its original settings.
+
 ### Error-model selection in step 04
 
 Set `ERROR_MODEL` in the Compose YAML to choose the error-estimation function by

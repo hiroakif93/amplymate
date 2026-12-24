@@ -3,9 +3,10 @@ source(file.path(Sys.getenv("SCRIPT_PATH"), "progress.R"))
 script_started <- progress_start("05_ANNOTATION")
 
 REF_PATH <- "/db"
-REFERENCE <- jsonlite::fromJSON(Sys.getenv("REF_DB"))[[Sys.getenv("PRIMER")]]
+REFERENCE <- Sys.getenv("REF_DB")
 REFERENCE_ADD_SP <- Sys.getenv("REF_DB_SPECIES")
 TAXALEVEL <- jsonlite::fromJSON(Sys.getenv("Taxalevel"))
+ANNOTATION_BATCH_SIZE <- suppressWarnings(as.numeric(Sys.getenv("ANNOTATION_BATCH_SIZE", "5000")))
 
 # %% MAIN
 library(dada2)
@@ -23,16 +24,17 @@ cols <- colnames(seqtab)
 seqfasta <- read.fasta(sprintf("%s/nonchim_seq.fasta", INPUT))
 
 seqlist <- sapply(seqfasta, paste, collapse = "")
-batches <- lapply(seq(1, length(seqlist), by = 5000), function(i) {
-  batch_started <- Sys.time()
-  fit <- assignTaxonomy(seqlist[i:min(i + 4999, length(seqlist))],
+batches <- lapply(seq(1, length(seqlist), by = ANNOTATION_BATCH_SIZE), function(i) {
+  print(Sys.time())
+  fit <- assignTaxonomy(seqlist[i:min(i + ANNOTATION_BATCH_SIZE - 1, length(seqlist))],
                          paste0(REF_PATH, "/", REFERENCE),
                          taxLevels = TAXALEVEL, multithread = TRUE,
                          minBoot = 0, outputBootstraps = TRUE)
   taxa <- fit$tax
   taxa[fit$boot < 50] <- NA_character_
   if (nzchar(REFERENCE_ADD_SP)) taxa <- addSpecies(taxa, paste0(REF_PATH, "/", REFERENCE_ADD_SP))
-  progress_batch((i - 1) %/% 5000 + 1, ceiling(length(seqlist) / 5000), batch_started)
+
+  cat(sprintf("Processing of %s-%s\n", i, i+ANNOTATION_BATCH_SIZE-1))
   list(tax = taxa, minBoot0 = fit$tax, boot = fit$boot)
 })
 taxa <- do.call(rbind, lapply(batches, `[[`, "tax"))

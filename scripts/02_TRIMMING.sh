@@ -101,9 +101,9 @@ fi
 find "$INPUT_DIR" -maxdepth 1 -type f -name "$INPUT_PATTERN" ! -name '*unmatch*' ! -name 'Undetermined*' -print0 | parallel -0 -j "$JOBS" trimming_seq {} || exit $?
 
 # Evaluate result
-progress_run fastqc ${TRIMMING}/*_TRIM*.fastq.gz --quiet -t ${JOBS}
-progress_run multiqc --outdir  ${EVAL_TRIMMING} --ignore-samples unmatch* ${TRIMMING} --force
-progress_run seqkit stats -T ${TRIMMING}/*.fastq.gz -o ${EVAL_TRIMMING}/seqkit.tsv
+fastqc ${TRIMMING}/*_TRIM*.fastq.gz --quiet -t ${JOBS}
+multiqc --outdir  ${EVAL_TRIMMING} --ignore-samples unmatch* ${TRIMMING} --force
+seqkit stats -T ${TRIMMING}/*.fastq.gz -o ${EVAL_TRIMMING}/seqkit.tsv
 
 # Logs
 first_log=$(find "$WORKDIR" -maxdepth 1 -name "*.log" -print | sort | head -n 1)
