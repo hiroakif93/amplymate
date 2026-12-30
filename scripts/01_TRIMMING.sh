@@ -1,8 +1,7 @@
 #!/bin/bash
-source "${SCRIPT_PATH}/progress.sh"
-script_started=$SECONDS
-AMPLYMATE_SCRIPT_ARGS=("$@")
-progress_start "02_TRIMMING"
+set -e
+mkdir -p "$SAVE_DIR"
+cd "$SAVE_DIR"
 # %% CONFIG
 FWD_P=${FWD_P}
 REV_P=${REV_P}
@@ -14,7 +13,7 @@ RAW_FASTQ="${RAW_FASTQ}"
 CUSTOM="${CUSTOM^^}"
 TRIMMING="${TRIMMING}"
 EVAL_TRIMMING=${EVAL_TRIMMING}
-WORKDIR=${BASE_PATH}/_tmp
+WORKDIR=${SAVE_DIR}/_tmp
 THREAD=1
 JOBS=$THREADS
 
@@ -33,7 +32,7 @@ mkdir -p ${TRIMMING} ${EVAL_TRIMMING} $WORKDIR
 # Trimming illumina adaptor or forward/reverse primer from forward/reverse files
 ## Function
 trimming_seq() {
-    local started=$SECONDS status
+    local status
 
     r1=$1
     local revcomp=()
@@ -83,7 +82,6 @@ trimming_seq() {
     status=$?
     cat "$log"
     if (( status != 0 )); then return "$status"; fi
-    progress_done "cutadapt | sample=$base" "$started"
 }
 
 export -f trimming_seq
@@ -112,4 +110,3 @@ first_log=$(find "$WORKDIR" -maxdepth 1 -name "*.log" -print | sort | head -n 1)
     find "$WORKDIR" -maxdepth 1 -name "*.log" | sort | xargs tail -q -n 1
 } > ${EVAL_TRIMMING}/CUTADAPT.log
 rm -r ${WORKDIR}
-progress_done "02_TRIMMING" "$script_started" ""

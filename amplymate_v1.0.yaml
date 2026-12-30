@@ -11,52 +11,66 @@ services:
       FWD_P: /_SCRIPTS/FWD.fasta
       REV_P: /_SCRIPTS/REV.fasta
       REMOVE_SEQ: /_SCRIPTS/REMOVE.fasta
+
       # Set to ON when primer demultiplexing has already been performed.
       CUSTOM: "ON"
 
       # Quality control
-      MIN_LEN: 100
-      MAXEE: 2
-      TRUNCLEN: 0
-      TRUNCLEN2: 0
-      MINQ: 5
-      # Error-estimation function for each read direction in step 04
+      # Add supported filterAndTrim arguments as JSON key-value pairs.
+      FILTER_OPTIONS: '{
+          "truncLen": 250,
+          "minLen": 100,
+          "maxEE": 2,
+          "minQ": 0
+        }'
+
+      # Error-estimation function for each read direction in step 03
       ERROR_MODEL: '{"R1":"dada2::makeBinnedQualErrfun","R2":"dada2::makeBinnedQualErrfun"}'
+
+      # Arguments for merging paired-end reads in step 03
+      MERGE_OPTIONS: '{
+          "minOverlap": 12,
+          "maxMismatch": 0
+        }'
 
       # Reference database to annotate taxonomy
       PRIMER: ${PRIMER:-515f}
-      Taxalevel: '["Domain","Kingdom","Phylum","Class","Order","Family","Genus"]'
-      # Leave empty to skip species assignment.
-      REF_DB: "sh_general_release_20.11.2026/sh_general_release_dynamic_20.11.2026.fasta"
+      ANNOTATION_OPTIONS: '{
+          "refFasta": "database.fasta",
+          "taxLevels": ["Domain","Kingdom","Phylum","Class","Order","Family","Genus"]
+        }'
+
       REF_DB_SPECIES: "" # silva_v144_assignSpecies.fa.gz
-      # Number of ASVs per annotation batch (positive integer; default: 5000).
-      ANNOTATION_BATCH_SIZE: 10500
+
+      # Number of ASVs per annotation batch (positive integer).
+      ANNOTATION_BATCH_SIZE: 50000
+
       # Filtering taxonomy
-      TARGET_TAXA: '["Fungi"]'
+      TARGET_TAXA: '["Bacteria", "Archaea"]'
 
       # OTU level
       MAX_th: 1
       MIN_th: 0.96
       BY: 0.02
 
-
       # Output directory name in container
       SCRIPT_PATH: /_SCRIPTS
       BASE_PATH: "/data"
       RAW_FASTQ: "/data/DEMUX"
       SAVE_DIR: "/data/ANALYSIS"
-      DEMUX_BY_PRIMER: "/data/ANALYSIS/00_DEMUX_BY_PRIMER"
-      TRIMMING: "/data/ANALYSIS/01_TRIMMING"
-      QUALITY_CONTROL: "/data/ANALYSIS/02_FILT_SEQ"
-      DENOISING: "/data/ANALYSIS/03_DENOISING"
-      ANNOTATION: "/data/ANALYSIS/04_ANNOTATION"
-      CLUSTERING: "/data/ANALYSIS/05_CLUSTERING"
+      # Output paths below are relative to SAVE_DIR.
+      DEMUX_BY_PRIMER: "00_DEMUX_BY_PRIMER"
+      TRIMMING: "01_TRIMMING"
+      QUALITY_CONTROL: "02_FILT_SEQ"
+      DENOISING: "03_DENOISING"
+      ANNOTATION: "04_ANNOTATION"
+      CLUSTERING: "05_CLUSTERING"
 
-      EVAL_SUMMARY: "/data/ANALYSIS/EVAL"
-      EVAL_DEMUX: "/data/ANALYSIS/EVAL/DEMUX_PRIMER"
-      EVAL_TRIMMING: "/data/ANALYSIS/EVAL/TRIMMING"
-      EVAL_FILT: "/data/ANALYSIS/EVAL/FILTERING"
-      DASHBOARD: "/data/ANALYSIS/EVAL/DASHBOARD"
+      EVAL_SUMMARY: "EVAL"
+      EVAL_DEMUX: "EVAL/DEMUX_PRIMER"
+      EVAL_TRIMMING: "EVAL/TRIMMING"
+      EVAL_FILT: "EVAL/FILTERING"
+      DASHBOARD: "EVAL/DASHBOARD"
       THREADS: 32
 
       PASSWORD: ${RSTUDIO_PASSWORD:-rstudio}
@@ -91,6 +105,7 @@ services:
 
     container_name: amplymate
 
+    # Each pipeline script creates SAVE_DIR as the running user, then enters it.
     working_dir: /data
 
     ports:

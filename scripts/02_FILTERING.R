@@ -1,12 +1,11 @@
 # %% CONFIGS
-MIN_LEN <- jsonlite::fromJSON(Sys.getenv("MIN_LEN"))
-MAXEE <- jsonlite::fromJSON(Sys.getenv("MAXEE"))
-TRUNCLEN <- jsonlite::fromJSON(Sys.getenv("TRUNCLEN"))
-TRUNCLEN2 <- jsonlite::fromJSON(Sys.getenv("TRUNCLEN2"))
-MINQ <- jsonlite::fromJSON(Sys.getenv("MINQ"))
+dir.create(Sys.getenv("SAVE_DIR"), recursive = TRUE, showWarnings = FALSE)
+setwd(Sys.getenv("SAVE_DIR"))
 
 library(dada2)
 library(stringr)
+
+FILTER_OPTIONS <- jsonlite::fromJSON(Sys.getenv("FILTER_OPTIONS", "{}"))
 
 INPUT <- Sys.getenv("TRIMMING")
 OUTPUT <- Sys.getenv("QUALITY_CONTROL")
@@ -30,21 +29,18 @@ sample_names <- basename(file_names[[1]]) |> str_remove("_(fwd|rev)_TRIM.*")
 filtered_file <- lapply(file_names, \(x)str_replace_all(x, INPUT, OUTPUT) |> str_replace_all("_TRIM", "_FILT"))
 
 ## -- Filtering process
-if (length(file_names[[2]]) == 0) {
-  out <- filterAndTrim(
-    file_names[[1]], filtered_file[[1]],
-    maxN = 0, rm.lowcomplex = 10, matchIDs = TRUE,
-    maxEE = MAXEE, minLen = MIN_LEN, truncLen = TRUNCLEN, minQ = MINQ, truncQ = MINQ,
-    rm.phix = TRUE, compress = TRUE, multithread = TRUE
-  )
-} else {
-  out <- filterAndTrim(
-    file_names[[1]], filtered_file[[1]], file_names[[2]], filtered_file[[2]],
-    maxN = 0, rm.lowcomplex = 10, matchIDs = TRUE,
-    maxEE = MAXEE, minLen = MIN_LEN, truncLen = c(TRUNCLEN, TRUNCLEN2), minQ = MINQ, truncQ = MINQ,
-    rm.phix = TRUE, compress = TRUE, multithread = TRUE
-  )
+paired <- length(file_names[[2]]) > 0
+file_options <- list(fwd = file_names[[1]], filt = filtered_file[[1]])
+if (paired) {
+  file_options$rev <- file_names[[2]]
+  file_options$filt.rev <- filtered_file[[2]]
 }
+fixed_options <- list(
+  maxN = 0, rm.lowcomplex = 10, matchIDs = TRUE,
+  rm.phix = TRUE, compress = TRUE, multithread = TRUE
+)
+filter_options <- c(FILTER_OPTIONS, fixed_options)
+out <- do.call(dada2::filterAndTrim, c(file_options, filter_options))
 
 system2(
   "fastqc",

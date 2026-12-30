@@ -87,7 +87,7 @@ RUN apt-get install -y --no-install-recommends /tmp/parallel.deb \
 # Setting for Rstudio
 RUN groupmod -g ${GID} rstudio \
     && usermod -u ${UID} -g ${GID} rstudio \
-    && echo "setwd('/data')" >> /home/rstudio/.Rprofile\
+    && echo "local({ path <- Sys.getenv('SAVE_DIR', '/data'); dir.create(path, recursive = TRUE, showWarnings = FALSE); setwd(path) })" >> /home/rstudio/.Rprofile\
     && chown "${UID}:${GID}" /home/rstudio/.Rprofile
 
 # Make directroy to mount

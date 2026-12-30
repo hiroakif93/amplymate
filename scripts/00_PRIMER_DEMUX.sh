@@ -1,8 +1,7 @@
 #!/bin/bash
-source "${SCRIPT_PATH}/progress.sh"
-script_started=$SECONDS
-AMPLYMATE_SCRIPT_ARGS=("$@")
-progress_start "01_CUTADAPT"
+set -e
+mkdir -p "$SAVE_DIR"
+cd "$SAVE_DIR"
 
 # %% CONFIG
 FWD_P=${FWD_P}
@@ -14,7 +13,7 @@ CUSTOM="${CUSTOM^^}"
 EVAL_SUMMARY=${EVAL_SUMMARY}
 DEMUX_BY_PRIMER="${DEMUX_BY_PRIMER}"
 EVAL_DEMUX=${EVAL_DEMUX}
-WORKDIR=${BASE_PATH}/_tmp
+WORKDIR=${SAVE_DIR}/_tmp
 JOBS=$THREADS
 
 # In custom mode, the FASTQs are already demultiplexed. Only create the raw
@@ -25,8 +24,7 @@ if [[ "$CUSTOM" == "ON" ]]; then
     mkdir -p "${EVAL_SUMMARY}/RAW_FASTA"
     mapfile -d '' RAW_FILES < <(find "$RAW_FASTQ" -maxdepth 1 -type f -name '*.fastq.gz' -print0)
 
-    progress_run seqkit stats -T "${RAW_FILES[@]}" -o "${EVAL_SUMMARY}/RAW_FASTA/seqkit.tsv"
-    progress_done "01_CUTADAPT" "$script_started" ""
+    seqkit stats -T "${RAW_FILES[@]}" -o "${EVAL_SUMMARY}/RAW_FASTA/seqkit.tsv"
     exit 0
 fi
 
@@ -45,7 +43,7 @@ SUFFIX_rev="_rev_DEMUX_{name}.fastq.gz"
 # DEMULTIPLEX by primer
 ## Function
 demux_by_primer() {
-    local started=$SECONDS status
+    local status
     r1="$1"
     r2="${r1/_R1_/_R2_}"
 
@@ -79,7 +77,6 @@ demux_by_primer() {
     status=$?
     cat "$log"
     if (( status != 0 )); then return "$status"; fi
-    progress_done "cutadapt | sample=$base" "$started"
 }
 
 ## Pass to demux_by_primer
@@ -91,12 +88,12 @@ export SUFFIX_fwd SUFFIX_rev
 find "$RAW_FASTQ" -maxdepth 1 -name '*_R1_*.fastq.gz' -print0 | parallel -0 -j $JOBS demux_by_primer {} || exit $?
 
 # Evaluate result
-progress_run fastqc ${DEMUX_BY_PRIMER}/*.fastq.gz --quiet -t $JOBS
-progress_run multiqc --outdir ${EVAL_DEMUX} --ignore-samples unmatch* ${DEMUX_BY_PRIMER}
-progress_run multiqc --outdir ${EVAL_DEMUX} --only-samples  unmatch* ${DEMUX_BY_PRIMER}
+fastqc ${DEMUX_BY_PRIMER}/*.fastq.gz --quiet -t $JOBS
+multiqc --outdir ${EVAL_DEMUX} --ignore-samples unmatch* ${DEMUX_BY_PRIMER}
+multiqc --outdir ${EVAL_DEMUX} --only-samples  unmatch* ${DEMUX_BY_PRIMER}
 
-progress_run seqkit stats -T ${RAW_FASTQ}/*.fastq.gz -o ${EVAL_SUMMARY}/RAW_FASTA/seqkit.tsv
-progress_run seqkit stats -T ${DEMUX_BY_PRIMER}/*.fastq.gz -o ${EVAL_DEMUX}/seqkit.tsv
+seqkit stats -T ${RAW_FASTQ}/*.fastq.gz -o ${EVAL_SUMMARY}/RAW_FASTA/seqkit.tsv
+seqkit stats -T ${DEMUX_BY_PRIMER}/*.fastq.gz -o ${EVAL_DEMUX}/seqkit.tsv
 
 # Logs
 first_log=$(find "$WORKDIR" -maxdepth 1 -name "*.log" -print | sort | head -n 1)
@@ -105,4 +102,3 @@ first_log=$(find "$WORKDIR" -maxdepth 1 -name "*.log" -print | sort | head -n 1)
     find "$WORKDIR" -maxdepth 1 -name "*.log" | sort | xargs tail -q -n 1
 } > ${EVAL_DEMUX}/CUTADAPT.log
 rm -r ${WORKDIR}
-progress_done "01_CUTADAPT" "$script_started" ""
