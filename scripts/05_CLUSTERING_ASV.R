@@ -6,7 +6,6 @@ MAX_th <- 1.00
 BY <- 0.02
 CLUSTER_TYPE <- "--cluster_size"
 target_taxa <- jsonlite::fromJSON(Sys.getenv("TARGET_TAXA"))[[1]]
-TAXALEVEL <- jsonlite::fromJSON(Sys.getenv("Taxalevel"))
 
 library(seqinr)
 library(purrr)
@@ -18,6 +17,7 @@ OUTPUT <- Sys.getenv("CLUSTERING") # "$CLUSTERING"
 
 seqtab <- readRDS(sprintf("%s/seqtab_rmChimera.rds", DENOIZING))
 taxa_table <- readRDS(sprintf("%s/taxonomy_list.rds", ANNOTATION))
+TAXALEVEL <- colnames(taxa_table)[2]
 fasta <- read.fasta(sprintf("%s/seq.fasta", DENOIZING))
 
 # %% sMAIN
@@ -67,7 +67,7 @@ taxa_table <- merged_table |>
 
 taxa_table_filt <- taxa_table |>
   filter(
-    .data[[TAXALEVEL[1]]] %in% target_taxa,
+    .data[[TAXALEVEL]] %in% target_taxa,
     Order != "Chloroplast", Family != "Mitochondria"
   )　
 saveRDS(taxa_table, sprintf("%s/taxonomy_list.rds", OUTPUT))
