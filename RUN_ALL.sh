@@ -17,21 +17,15 @@ docker compose -f "$COMPOSE_YAML" run --rm --user "$(id -u):$(id -g)" amplymate 
         timestamp=$(date +%Y%m%d-%H%M%S)
         tar -czf "${save_dir}_${timestamp}.tar.gz" -C "$(dirname "$save_dir")" "$(basename "$save_dir")"
     fi
-    mkdir -p "$save_dir/LOGs"
+    mkdir -p "$save_dir"
   '
 
-docker compose -f "$COMPOSE_YAML" run --rm -T --user "$(id -u):$(id -g)" amplymate bash -o pipefail -c \
-    'bash /_SCRIPTS/00_PRIMER_DEMUX.sh 2>&1 | tee "$SAVE_DIR/LOGs/00_PRIMER_DEMUX.log"'
-docker compose -f "$COMPOSE_YAML" run --rm -T --user "$(id -u):$(id -g)" amplymate bash -o pipefail -c \
-    'bash /_SCRIPTS/01_TRIMMING.sh 2>&1 | tee "$SAVE_DIR/LOGs/01_TRIMMING.log"'
-docker compose -f "$COMPOSE_YAML" run --rm -T --user "$(id -u):$(id -g)" amplymate bash -o pipefail -c \
-    'Rscript /_SCRIPTS/02_FILTERING.R 2>&1 | tee "$SAVE_DIR/LOGs/02_FILTERING.log"'
-docker compose -f "$COMPOSE_YAML" run --rm -T --user "$(id -u):$(id -g)" amplymate bash -o pipefail -c \
-    'Rscript /_SCRIPTS/03_DENOISING.R 2>&1 | tee "$SAVE_DIR/LOGs/03_DENOISING.log"'
-docker compose -f "$COMPOSE_YAML" run --rm -T --user "$(id -u):$(id -g)" amplymate bash -o pipefail -c \
-    'Rscript /_SCRIPTS/04_ANNOTATION.R 2>&1 | tee "$SAVE_DIR/LOGs/04_ANNOTATION.log"'
-docker compose -f "$COMPOSE_YAML" run --rm -T --user "$(id -u):$(id -g)" amplymate bash -o pipefail -c \
-    'Rscript /_SCRIPTS/05_CLUSTERING_ASV.R 2>&1 | tee "$SAVE_DIR/LOGs/05_CLUSTERING_ASV.log"'
+docker compose -f "$COMPOSE_YAML" run --rm --user "$(id -u):$(id -g)" amplymate bash /_SCRIPTS/00_PRIMER_DEMUX.sh
+docker compose -f "$COMPOSE_YAML" run --rm --user "$(id -u):$(id -g)" amplymate bash /_SCRIPTS/01_TRIMMING.sh
+docker compose -f "$COMPOSE_YAML" run --rm --user "$(id -u):$(id -g)" amplymate Rscript /_SCRIPTS/02_FILTERING.R
+docker compose -f "$COMPOSE_YAML" run --rm --user "$(id -u):$(id -g)" amplymate Rscript /_SCRIPTS/03_DENOISING.R
+docker compose -f "$COMPOSE_YAML" run --rm --user "$(id -u):$(id -g)" amplymate Rscript /_SCRIPTS/04_ANNOTATION.R
+docker compose -f "$COMPOSE_YAML" run --rm --user "$(id -u):$(id -g)" amplymate Rscript /_SCRIPTS/05_CLUSTERING_ASV.R
 
 # Write out program/package versions
 docker compose -f "$COMPOSE_YAML" run --rm --user "$(id -u):$(id -g)" amplymate bash -lc '
